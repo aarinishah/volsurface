@@ -1,8 +1,10 @@
 #include "volsurface/pricers/analytic.hpp"
 #include "volsurface/math/normal.hpp"
+#include "volsurface/math/rootfind.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace volsurface::pricers {
 
@@ -69,6 +71,24 @@ Greeks black_scholes_greeks(OptionType type, Spot S_, Strike K_, Rate r_, Rate q
                           - q * S * disc_q * math::norm_cdf(-d1);
     const double rho = -K * T * disc_r * math::norm_cdf(-d2);
     return {delta, gamma, vega, theta, rho};
+}
+
+double implied_vol(OptionType type, Spot S, Strike K, Rate r, Rate q, Time T, double market_price) {
+    // The function we're rooting: how far off is the BS price at a trial
+    // sigma from the market price we actually observed?
+    auto price_error = [&](double sigma) {
+        return black_scholes_price(type, S, K, r, q, Vol{sigma}, T) - market_price;
+    };
+
+    constexpr double low_vol = 1e-6;
+    constexpr double high_vol = 5.0;
+    if (price_error(low_vol) * price_error(high_vol) > 0.0) {
+        throw std::domain_error(
+            "implied_vol: market_price is outside the range achievable for any "
+            "volatility in [1e-6, 500%] -- check for an arbitrage violation in the quote");
+    }
+
+    return math::brent_root(price_error, low_vol, high_vol, /*tol=*/1e-10, /*max_iter=*/100);
 }
 
 } // namespace volsurface::pricers

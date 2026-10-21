@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <stdexcept>
 
 #include "volsurface/pricers/analytic.hpp"
 
@@ -67,4 +68,25 @@ TEST_CASE("Central-difference dC/dsigma agrees with analytic Vega", "[analytic]"
 
     const auto analytic = black_scholes_greeks(OptionType::Call, S, K, r, q, sigma, T);
     CHECK(fd_vega == Approx(analytic.vega).epsilon(0).margin(1e-4));
+}
+
+TEST_CASE("Implied vol round-trip recovers the input volatility", "[analytic]") {
+    // Price at a known sigma, then invert: Brent's method should recover
+    // that same sigma to tight tolerance (§4.1's round-trip invariant).
+    const double price = black_scholes_price(OptionType::Call, S, K, r, q, sigma, T);
+    const double recovered = implied_vol(OptionType::Call, S, K, r, q, T, price);
+    CHECK(recovered == Approx(sigma.value()).epsilon(0).margin(1e-8));
+
+    // Should hold away from the ATM case too.
+    const Strike otm_strike{130.0};
+    const double otm_price = black_scholes_price(OptionType::Put, S, otm_strike, r, q, sigma, T);
+    const double otm_recovered = implied_vol(OptionType::Put, S, otm_strike, r, q, T, otm_price);
+    CHECK(otm_recovered == Approx(sigma.value()).epsilon(0).margin(1e-8));
+}
+
+TEST_CASE("Implied vol throws on a price outside no-arbitrage bounds", "[analytic]") {
+    // A call price below intrinsic value (here, below S - K*disc at K=50)
+    // isn't achievable at any volatility -- that's a bad quote, not
+    // something the root finder should silently paper over.
+    CHECK_THROWS_AS(implied_vol(OptionType::Call, S, Strike{50.0}, r, q, T, 1.0), std::domain_error);
 }
