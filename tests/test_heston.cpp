@@ -11,6 +11,7 @@
 #include "volsurface/pricers/analytic.hpp"
 #include "volsurface/pricers/carr_madan.hpp"
 #include "volsurface/pricers/gil_pelaez.hpp"
+#include "volsurface/pricers/monte_carlo.hpp"
 
 using namespace volsurface;
 using namespace volsurface::models;
@@ -135,4 +136,64 @@ TEST_CASE("Original Heston formulation breaks at long maturities; Little Trap do
         CHECK(trap_p > 0.0);
         CHECK(trap_p < 1.0);                       // the stable form returns a valid probability
     }
+}
+
+TEST_CASE("Heston Monte Carlo agrees with the Fourier price (independent cross-validation)", "[heston][monte_carlo]") {
+    // The Monte Carlo engine simulates the SDE directly and never touches the
+    // characteristic function, so agreement with Carr-Madan checks the Heston
+    // formula itself, which the Fourier-vs-Fourier test above cannot. The
+    // bound is in standard errors, not a fixed number, so it does not depend
+    // on which random draws a given compiler's standard library produces.
+    const HestonParams p{0.04, 2.0, 0.04, 0.3, -0.7}; // Feller satisfied
+    const Time T{1.0};
+    const auto phi = heston_characteristic_fn(p, S, r, q, T);
+
+    for (const double strike : {90.0, 100.0, 110.0}) {
+        const double fourier = carr_madan_call_price(phi, Strike{strike}, r, T);
+        const auto mc = monte_carlo_price_heston(OptionType::Call, p, S, Strike{strike}, r, q, T,
+                                                  /*num_paths=*/60'000, /*num_steps=*/100, /*seed=*/2024,
+                                                  {/*antithetic=*/true, /*control_variate=*/true});
+        INFO("K = " << strike << ", Fourier = " << fourier << ", MC = " << mc.price << " +/- " << mc.std_error);
+        CHECK(std::abs(mc.price - fourier) < 4.0 * mc.std_error);
+    }
+}
+
+TEST_CASE("Heston Monte Carlo satisfies put-call parity", "[heston][monte_carlo]") {
+    // Call and put are simulated with DIFFERENT seeds, so this is a real
+    // statistical check (with a shared seed the identity would hold path by
+    // path and prove nothing). It holds for the discrete scheme because each
+    // Euler step multiplies S by a factor whose conditional mean is exactly
+    // e^{(r-q)dt}.
+    const HestonParams p{0.04, 2.0, 0.04, 0.3, -0.7};
+    const Time T{1.0};
+    const Strike K{100.0};
+    const auto call = monte_carlo_price_heston(OptionType::Call, p, S, K, r, q, T, 60'000, 100, 11, {true, false});
+    const auto put = monte_carlo_price_heston(OptionType::Put, p, S, K, r, q, T, 60'000, 100, 12, {true, false});
+
+    const double forward_value = S.value() * std::exp(-q.value() * T.value()) - K.value() * std::exp(-r.value() * T.value());
+    const double combined_se = std::sqrt(call.std_error * call.std_error + put.std_error * put.std_error);
+    CHECK(std::abs((call.price - put.price) - forward_value) < 4.0 * combined_se);
+}
+
+TEST_CASE("Euler discretisation bias shrinks as time steps increase", "[heston][monte_carlo]") {
+    // Feller-violating parameters make the bias large enough to see clearly.
+    // Full-truncation Euler has weak order 1: halving dt should roughly halve
+    // the bias, so going from 5 to 40 steps (8x) should cut it by far more than 4x.
+    const HestonParams p{0.04, 1.0, 0.04, 0.8, -0.7};
+    const Time T{1.0};
+    const Strike K{100.0};
+    const double fourier = carr_madan_call_price(heston_characteristic_fn(p, S, r, q, T), K, r, T);
+
+    auto error_at = [&](int steps) {
+        const auto mc = monte_carlo_price_heston(OptionType::Call, p, S, K, r, q, T, 100'000, steps, 99, {true, true});
+        return std::pair{mc.price - fourier, mc.std_error};
+    };
+    const auto [bias5, se5] = error_at(5);
+    const auto [bias40, se40] = error_at(40);
+    const auto [bias160, se160] = error_at(160);
+
+    CHECK_FALSE(p.satisfies_feller());
+    CHECK(bias5 > 20.0 * se5);              // coarse grid: a large, unmistakable positive bias
+    CHECK(std::abs(bias40) < bias5 / 4.0);  // 8x more steps, far less bias
+    CHECK(std::abs(bias160) < std::abs(bias40) + 4.0 * se160); // and it does not get worse
 }

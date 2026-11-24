@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "volsurface/core/types.hpp"
+#include "volsurface/models/heston.hpp"
 
 namespace volsurface::pricers {
 
@@ -38,5 +39,15 @@ struct VarianceReduction {
 MonteCarloResult monte_carlo_price_european(
     OptionType type, Spot S, Strike K, Rate r, Rate q, Vol sigma, Time T,
     std::size_t num_paths, std::uint64_t seed, VarianceReduction reduction = {});
+
+// Prices a European option under Heston by full-truncation Euler
+// discretisation of (ln S, v) with num_steps time steps per path. Unlike the
+// GBM engine this is NOT exact for any finite num_steps: the scheme has a
+// discretisation bias (weak order 1, i.e. shrinking like 1/num_steps) on top of
+// the usual 1/sqrt(N) sampling error. It is the independent check on the
+// Fourier prices: it never touches the characteristic function.
+MonteCarloResult monte_carlo_price_heston(
+    OptionType type, const models::HestonParams& params, Spot S, Strike K, Rate r, Rate q, Time T,
+    std::size_t num_paths, int num_steps, std::uint64_t seed, VarianceReduction reduction = {});
 
 } // namespace volsurface::pricers

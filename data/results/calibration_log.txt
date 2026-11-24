@@ -1,0 +1,44 @@
+Chain: /Users/aarinishah/Downloads/Option Pricing/data/chains/SPY_2026-09-30.csv
+Spot 764.20, r 4.065%; 2098 raw quotes -> 1596 liquid -> 599 calibration options over 5 expiries
+
+T(yr)    forward   implied q  #options  ATM IV  
+0.082    767.42      -1.053% 184       13.7%
+0.167    769.99      -0.450% 173       13.7%
+0.252    771.09      +0.502% 134       14.2%
+0.499    778.41      +0.370% 60        15.0%
+0.964    793.83      +0.120% 48        16.6%
+
+Baseline  Black-Scholes, one flat vol sigma=14.65% : RMSE 3.525 vol points
+Heston (2-stage) v0=0.0196 kappa=6.726 theta=0.0382 xi=1.428 rho=-0.626 | RMSE 0.501 vol pts | Feller VIOLATED (2*kappa*theta=0.514 vs xi^2=2.040) | 2907 evals
+(calibration took 13.6 s)
+
+Multi-start (local L-BFGS from 20 random points in the parameter box):
+  start  0 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  1 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  2 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  3 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  4 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  5 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  6 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  7 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  8 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start  9 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 10 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 11 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 12 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 13 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 14 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 15 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 16 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 17 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 18 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+  start 19 -> v0=0.0196 kappa= 6.726 theta=0.0382 xi=1.428 rho=-0.626  RMSE 0.501
+
+Single-expiry fits (12 random starts each; parameter ranges among fits within 0.05 vol pts of that expiry's best):
+  T=0.082 best RMSE 0.523 (12/12 fits): v0 [0.003,0.003] kappa [10.00,10.00] theta [0.072,0.072] xi [2.01,2.01] rho [-0.61,-0.61]
+  T=0.167 best RMSE 0.279 (12/12 fits): v0 [0.015,0.015] kappa [10.00,10.00] theta [0.037,0.037] xi [1.58,1.58] rho [-0.62,-0.62]
+  T=0.252 best RMSE 0.192 (12/12 fits): v0 [0.042,0.042] kappa [10.00,10.00] theta [0.021,0.021] xi [1.54,1.54] rho [-0.64,-0.64]
+  T=0.499 best RMSE 0.441 (12/12 fits): v0 [0.000,0.173] kappa [7.71,10.00] theta [0.000,0.043] xi [1.43,2.27] rho [-0.65,-0.64]
+  T=0.964 best RMSE 0.096 (12/12 fits): v0 [0.000,0.388] kappa [0.10,10.00] theta [0.000,0.822] xi [0.32,2.50] rho [-0.72,-0.68]
+
+Wrote results to /Users/aarinishah/Downloads/Option Pricing/data/results
